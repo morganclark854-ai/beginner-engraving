@@ -1,41 +1,44 @@
-# Beginner Engraving storefront
+# Beginner Engraving
 
-A Node.js/Express starter store with a product catalog, engraving gallery, custom-order request form with image upload, Stripe Checkout, signed webhook handling, SQLite order records, and a private admin page.
+A small Express storefront for Beginner Engraving. The catalog currently includes Birdhouse ($25), Cutting Board ($35), Wood Sign ($20), and Shelf ($40), plus custom-order requests and a private admin page.
 
-## Important before publishing
-- This is a starter implementation, not a deployed or independently security-audited production store.
-- Keep Stripe in **test mode** until an adult account owner has reviewed the store, tax/shipping/refund policies, and payment setup. Never put Stripe secret keys in browser code or commit them to Git.
-- Use a Railway persistent Volume mounted at `/data`; set `DATA_DIR=/data`. Without persistent storage, SQLite orders and uploaded request images can be lost on redeploy.
-- The admin page is password-protected, but for a public production store you should add CSRF protection, stronger session storage (Redis or a database-backed store), email notifications, backup/restore, privacy/terms/refund/shipping pages, and security review. Do not use the default example credentials.
-- The custom request form stores submissions and optional images; it does not email them automatically.
-- Gallery panels are placeholders. Replace with your own product photos before launch.
+## Local setup
 
-## Run locally
 1. Install Node.js 20 or newer.
-2. Copy `.env.example` to `.env` and fill in a long random `SESSION_SECRET` and a bcrypt password hash for the admin.
-3. Run `npm install` then `npm start`.
-4. Open `http://localhost:3000`.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env` and set a strong random `SESSION_SECRET`, a private `ADMIN_USERNAME`, and a bcrypt `ADMIN_PASSWORD_HASH`.
+4. Run `npm start` and open `http://localhost:3000`.
 
-Generate an admin password hash:
+Generate a password hash locally with:
 
-```bash
-node -e "console.log(require('bcryptjs').hashSync('CHOOSE-A-LONG-UNIQUE-PASSWORD', 12))"
+```sh
+node -e "console.log(require('bcryptjs').hashSync('replace-with-a-long-unique-password', 12))"
 ```
 
-## Stripe test-mode setup
-1. An adult account owner should obtain a **test-mode** secret key from the Stripe Dashboard.
-2. Set `STRIPE_SECRET_KEY` as a Railway variable. Never add it to the frontend.
-3. Add a Stripe webhook endpoint at `https://YOUR-DOMAIN/webhook/stripe` for `checkout.session.completed` and set its signing secret as `STRIPE_WEBHOOK_SECRET`.
-4. Set `BASE_URL` to the actual public HTTPS Railway domain.
-5. Test successful and cancelled checkout using Stripe's official test payment details. Verify the webhook created a paid order in the admin page.
+Generate the session secret with:
 
-## Railway deployment outline
-1. Create a private GitHub repository and upload this project (excluding `.env`, `node_modules`, and `data`).
-2. In Railway, create a project from that repository.
-3. Add a persistent Volume mounted at `/data`.
-4. Add variables: `NODE_ENV=production`, `DATA_DIR=/data`, `BASE_URL=https://beginner-engraving.up.railway.app`, `STRIPE_SECRET_KEY` (test key), `STRIPE_WEBHOOK_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, and a strong random `SESSION_SECRET`.
-5. Deploy and check `/api/health`.
-6. Configure the Stripe webhook as described above and verify an end-to-end test order.
-7. Only connect the requested Railway domain after Railway confirms it is available for the project.
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
 
-Railway, GitHub, and Stripe accounts/credentials are not included in this ZIP. This project has not been deployed or verified on a live URL.
+## Railway preparation (not yet deployed)
+
+- Create a persistent Railway Volume mounted at `/data`; set `DATA_DIR=/data`.
+- Set `NODE_ENV=production`, `BASE_URL` to the exact HTTPS Railway domain, `SESSION_SECRET`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD_HASH` as Railway Variables.
+- Keep Stripe disabled until an adult account owner securely adds Stripe **test-mode** `sk_test_...` and `whsec_...` values as Railway Variables. Never commit secrets or paste them into chat. Configure the Stripe test webhook endpoint as `https://YOUR-DOMAIN/api/stripe/webhook` for `checkout.session.completed` and `checkout.session.expired`.
+- Set `BASE_URL` to the actual generated domain; do not assume a preferred Railway subdomain is available.
+- Use test cards only in Stripe test mode. Do not switch to live mode as part of this setup.
+
+## Security notes
+
+- Production startup fails closed if required admin/session/site variables are missing or invalid.
+- SQLite database and sessions are stored under `DATA_DIR`; uploads are stored separately under `DATA_DIR/uploads` and are only served to an authenticated administrator.
+- Admin sessions use a SQLite-backed session store, HttpOnly/Secure (production)/SameSite=Strict cookies, session regeneration after login, bcrypt password hashes, and login rate limiting.
+- State-changing browser endpoints require the configured same-origin `Origin` header; request bodies and uploads are size-limited. Checkout prices are selected server-side, never trusted from the browser.
+- Stripe webhook signatures are verified against the raw request body; duplicate completed events are handled idempotently. A return to the success page does not mark an order paid.
+- Upload MIME type and extension checks are applied, but MIME headers can be spoofed. For a production store, add image magic-byte validation, malware scanning, privacy/retention policies, CSRF integration tests, monitoring, and a security review.
+- No real engraving gallery photos are included; replace the clearly labeled sample gallery tiles with genuine product photos before launch.
+
+## Current limitations
+
+This is a starter storefront, not a production-certified commerce platform. No deployment, payment, webhook, email-notification, or end-to-end browser test has been performed by this repository alone. The store does not automatically fulfill orders. Adult oversight is required for payment account setup and business operations.
